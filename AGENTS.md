@@ -34,7 +34,7 @@ admins and General management.
 | Auth | Supabase magic link (prototype). **Must be replaced by Entra ID on Azure** (runbook §7) |
 | Hosting/scheduler | Vercel + Vercel Cron (prototype). **Azure: Container Apps + Container Apps Job** (runbook §5, §9) |
 | Email | Resend (prototype). **Azure: Communication Services via SMTP** (`EMAIL_PROVIDER=smtp`, runbook §6) — already implemented |
-| Database | **Azure SQL Database** (Software Factory policy: Azure SQL first), app schema `annual_clock` in **its own database on the factory's shared Azure SQL server** (row-level security needs it; runbook §3); Entra workload-identity sign-in. T-SQL migrations in `database/migrations`; RLS tested on SQL Server 2022 in CI — already implemented |
+| Database | **Azure SQL Database** (Software Factory policy: Azure SQL first), app schema `annual_clock` in the factory's **shared database `esl-shared`** on the shared Azure SQL server (plus `ALTER ANY SECURITY POLICY` for row-level security, an accepted risk; runbook §3); Entra workload-identity sign-in. T-SQL migrations in `database/migrations`; RLS tested on SQL Server 2022 in CI — already implemented |
 
 ## 3. Non-negotiable rules (keep these when you change code)
 
@@ -116,9 +116,9 @@ implemented — that is the expected first task on Azure. Tests and `notify:dry-
 
 Follow `docs/azure-runbook.md`; summary:
 
-1. Provision: resource group, Key Vault, ACR, Container Apps env, Log Analytics — and get the app **its own database
-   on the factory's shared Azure SQL server** (runbook §3; not a schema in the shared database `esl-shared`, because
-   the access rules need `ALTER ANY SECURITY POLICY`) + a contained user for the app's workload identity.
+1. Provision: resource group, Key Vault, ACR, Container Apps env, Log Analytics — and get the app a **schema
+   `annual_clock` in the factory's shared database `esl-shared`** (runbook §3) + a contained user for the app's
+   workload identity that also holds `ALTER ANY SECURITY POLICY` (the access rules need it).
 2. Database: `npm run db:migrate` with a migration identity; optional `npm run seed`.
 3. Email: Azure Communication Services Email with ESL's verified subdomain, SMTP credentials →
    `EMAIL_PROVIDER=smtp`, `SMTP_*`. (No code change needed.)

@@ -10,7 +10,7 @@ Outlook calendar with **Add to my Outlook**; the entry stays in sync with the cl
 
 | | |
 |---|---|
-| Stack | Next.js 16 (App Router, TypeScript strict) · Tailwind 4 · **Azure SQL Database** (own database on a shared server, row-level security) via `mssql` · Supabase Auth (prototype sign-in; Entra ID on Azure) · Resend / SMTP · scheduler-agnostic notification job |
+| Stack | Next.js 16 (App Router, TypeScript strict) · Tailwind 4 · **Azure SQL Database** (shared database, own schema, row-level security) via `mssql` · Supabase Auth (prototype sign-in; Entra ID on Azure) · Resend / SMTP · scheduler-agnostic notification job |
 | Tests | Vitest (unit, notification job, calendar sync; RLS on a real SQL Server 2022 in CI) · Playwright smoke tests |
 | Docs | [`AGENTS.md`](AGENTS.md) (handover / Azure build) · [`docs/azure-runbook.md`](docs/azure-runbook.md) · [`docs/authorization.md`](docs/authorization.md) · [`docs/notifications.md`](docs/notifications.md) · [`docs/calendar.md`](docs/calendar.md) · [`docs/azure-migration.md`](docs/azure-migration.md) · [`docs/backlog.md`](docs/backlog.md) |
 
