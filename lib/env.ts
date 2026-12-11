@@ -3,6 +3,7 @@
  * All variables are documented in .env.example.
  */
 import { z } from "zod";
+import { SCHEMA_PATTERN, hasDatabaseLocation } from "./db/settings";
 
 const schema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
@@ -12,7 +13,11 @@ const schema = z.object({
   DATABASE_URL: z.string().optional(),
   DATABASE_HOST: z.string().optional(),
   DATABASE_NAME: z.string().optional(),
-  DATABASE_SCHEMA: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/).optional(),
+  DATABASE_SCHEMA: z.string().regex(SCHEMA_PATTERN).optional(),
+  // The same three as ESL's software factory names them (application skeleton); DATABASE_* wins.
+  SQL_HOST: z.string().optional(),
+  SQL_DATABASE: z.string().optional(),
+  SQL_SCHEMA: z.string().regex(SCHEMA_PATTERN).optional(),
   APP_BASE_URL: z.url().default("http://localhost:3000"),
   APP_TOKEN_SECRET: z.string().min(32),
   CRON_SECRET: z.string().min(16),
@@ -28,8 +33,8 @@ const schema = z.object({
     .optional()
     .transform((v) => v === "true"),
   DEFAULT_TIMEZONE: z.string().default("Europe/Helsinki"),
-}).refine((e) => !!e.DATABASE_URL || (!!e.DATABASE_HOST && !!e.DATABASE_NAME), {
-  message: "Set DATABASE_URL, or DATABASE_HOST and DATABASE_NAME",
+}).refine((e) => hasDatabaseLocation(e), {
+  message: "Set DATABASE_URL, or DATABASE_HOST and DATABASE_NAME (or SQL_HOST and SQL_DATABASE)",
   path: ["DATABASE_URL"],
 });
 
