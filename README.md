@@ -10,7 +10,7 @@ Outlook calendar with **Add to my Outlook**; the entry stays in sync with the cl
 
 | | |
 |---|---|
-| Stack | Next.js 16 (App Router, TypeScript strict) · Tailwind 4 · **Azure SQL Database** (shared database, own schema, row-level security) via `mssql` · Supabase Auth (prototype sign-in; Entra ID on Azure) · Resend / SMTP · scheduler-agnostic notification job |
+| Stack | Next.js 16 (App Router, TypeScript strict) · Tailwind 4 · **Azure SQL Database** (own database on a shared server, row-level security) via `mssql` · Supabase Auth (prototype sign-in; Entra ID on Azure) · Resend / SMTP · scheduler-agnostic notification job |
 | Tests | Vitest (unit, notification job, calendar sync; RLS on a real SQL Server 2022 in CI) · Playwright smoke tests |
 | Docs | [`AGENTS.md`](AGENTS.md) (handover / Azure build) · [`docs/azure-runbook.md`](docs/azure-runbook.md) · [`docs/authorization.md`](docs/authorization.md) · [`docs/notifications.md`](docs/notifications.md) · [`docs/calendar.md`](docs/calendar.md) · [`docs/azure-migration.md`](docs/azure-migration.md) · [`docs/backlog.md`](docs/backlog.md) |
 
@@ -34,7 +34,8 @@ Fill in `.env.local` (every variable is explained in `.env.example`):
 
 1. **Supabase → Project settings → API**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
 2. **Database**: `DATABASE_URL=Server=localhost,1433;Database=annual_clock;User Id=sa;Password=...;Encrypt=true;TrustServerCertificate=true`
-   — or, for Azure SQL with Entra sign-in, `DATABASE_HOST` + `DATABASE_NAME` (no password). Objects go into schema
+   — or, for Azure SQL with Entra sign-in, `DATABASE_HOST` + `DATABASE_NAME` (no password; the software factory's
+   `SQL_HOST` + `SQL_DATABASE` work too). Objects go into schema
    `DATABASE_SCHEMA` (default `annual_clock`).
 3. Generate secrets: `APP_TOKEN_SECRET` and `CRON_SECRET`
    (`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`).

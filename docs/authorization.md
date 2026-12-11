@@ -96,12 +96,21 @@ succeeds if they can still edit the clock. Viewers do not get these buttons.
 Application code may call these directly for UI checks, e.g.
 `select case when exists (select 1 from [annual_clock].rls_admin_clock($1)) then 1 else 0 end`.
 
-## Database permissions (shared database)
+## Database permissions
+
+The app runs in **its own database** on the shared Azure SQL server, not in a schema of the shared
+database: `ALTER ANY SECURITY POLICY` is database-wide, so in a shared database it would let this app turn
+off other apps' row-level security (`docs/azure-runbook.md` §3).
 
 | Identity | Needs | Must NOT have |
 |---|---|---|
 | App runtime (Container App workload identity) | `SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::annual_clock` | `db_owner`, `ALTER ANY SECURITY POLICY`, `ALTER` on the schema (it could disable the policy) |
-| Migrations (CI / operator identity) | create tables, functions, triggers in the schema and `ALTER ANY SECURITY POLICY` | runtime traffic |
+| Migrations (CI / operator identity) | create tables, functions, triggers in the schema and `ALTER ANY SECURITY POLICY` (in this database only) | runtime traffic |
+
+The split above is the target. If the platform gives one workload identity both roles (database owner,
+running its own migrations), the policy still binds every query the app makes, but a SQL injection could
+then switch it off. App code never issues DDL and every query is parameterised (`lib/db`), so this is an
+accepted interim risk. Move migrations to a separate identity when the platform offers one.
 
 ## Mapping to Microsoft Entra ID
 

@@ -34,7 +34,7 @@ admins and General management.
 | Auth | Supabase magic link (prototype). **Must be replaced by Entra ID on Azure** (runbook §7) |
 | Hosting/scheduler | Vercel + Vercel Cron (prototype). **Azure: Container Apps + Container Apps Job** (runbook §5, §9) |
 | Email | Resend (prototype). **Azure: Communication Services via SMTP** (`EMAIL_PROVIDER=smtp`, runbook §6) — already implemented |
-| Database | **Azure SQL Database** (Software Factory policy: Azure SQL first), app schema `annual_clock` in the factory's **shared** database; Entra workload-identity sign-in. T-SQL migrations in `database/migrations`; RLS tested on SQL Server 2022 in CI — already implemented |
+| Database | **Azure SQL Database** (Software Factory policy: Azure SQL first), app schema `annual_clock` in **its own database on the factory's shared Azure SQL server** (row-level security needs it; runbook §3); Entra workload-identity sign-in. T-SQL migrations in `database/migrations`; RLS tested on SQL Server 2022 in CI — already implemented |
 
 ## 3. Non-negotiable rules (keep these when you change code)
 
@@ -116,8 +116,9 @@ implemented — that is the expected first task on Azure. Tests and `notify:dry-
 
 Follow `docs/azure-runbook.md`; summary:
 
-1. Provision: resource group, Key Vault, ACR, Container Apps env, Log Analytics — and get the app's database on the
-   factory's **shared Azure SQL** (runbook §3): a schema `annual_clock` + a contained user for the app's workload identity.
+1. Provision: resource group, Key Vault, ACR, Container Apps env, Log Analytics — and get the app **its own database
+   on the factory's shared Azure SQL server** (runbook §3; not a schema in the shared database `esl-shared`, because
+   the access rules need `ALTER ANY SECURITY POLICY`) + a contained user for the app's workload identity.
 2. Database: `npm run db:migrate` with a migration identity; optional `npm run seed`.
 3. Email: Azure Communication Services Email with ESL's verified subdomain, SMTP credentials →
    `EMAIL_PROVIDER=smtp`, `SMTP_*`. (No code change needed.)
@@ -133,9 +134,9 @@ Follow `docs/azure-runbook.md`; summary:
 
 | Variable | Used for | Azure source |
 |---|---|---|
-| `DATABASE_HOST` `DATABASE_NAME` | Azure SQL server + database; sign-in with the workload identity (Entra token, no password) | env (from the factory's data stack / bridge) |
+| `DATABASE_HOST` `DATABASE_NAME` | Azure SQL server + database; sign-in with the workload identity (Entra token, no password). The factory's names `SQL_HOST` `SQL_DATABASE` `SQL_SCHEMA` are read too (`DATABASE_*` wins) | env (from the factory's data stack / bridge) |
 | `AZURE_CLIENT_ID` | client id of a user-assigned managed identity (omit for system-assigned) | env |
-| `DATABASE_SCHEMA` | the app's schema in the shared database (default `annual_clock`) | env |
+| `DATABASE_SCHEMA` | the app's schema in its database (default `annual_clock`; or `SQL_SCHEMA`) | env |
 | `DATABASE_URL` | alternative: ADO-style connection string (local SQL Server, CI) | local only |
 | `DATABASE_MIGRATION_URL` | `npm run db:migrate` with a more privileged identity (falls back to the above) | CI / operator |
 | `TEST_DATABASE_URL` | SQL Server where tests create throwaway databases | CI |

@@ -15,6 +15,7 @@
  * Tables with triggers cannot use OUTPUT without INTO — use rowsAffected / app-generated ids.
  */
 import sql from "mssql";
+import { databaseHost, databaseName, databaseSchema } from "./settings";
 
 export type Row = Record<string, unknown>;
 export interface Tx {
@@ -24,12 +25,8 @@ export interface Tx {
   exec(text: string, params?: unknown[]): Promise<number>;
 }
 
-/** The app's schema (shared database: every object lives in it). */
-export const SCHEMA = (() => {
-  const s = process.env.DATABASE_SCHEMA || "annual_clock";
-  if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(s)) throw new Error(`Invalid DATABASE_SCHEMA: ${s}`);
-  return s;
-})();
+/** The app's schema: every object lives in it (DATABASE_SCHEMA or SQL_SCHEMA, default annual_clock). */
+export const SCHEMA = databaseSchema();
 /** Quoted schema prefix for SQL text: `${S}.clocks` */
 export const S = `[${SCHEMA}]`;
 
@@ -49,9 +46,11 @@ export const JSON_COLUMNS = new Set([
 
 export function connectionConfig(): sql.config | string {
   if (process.env.DATABASE_URL) return process.env.DATABASE_URL; // ADO.NET style: Server=…;Database=…;User Id=…;Password=…;Encrypt=true
-  const server = process.env.DATABASE_HOST;
-  const database = process.env.DATABASE_NAME;
-  if (!server || !database) throw new Error("Set DATABASE_URL, or DATABASE_HOST + DATABASE_NAME (Entra auth)");
+  const server = databaseHost();
+  const database = databaseName();
+  if (!server || !database) {
+    throw new Error("Set DATABASE_URL, or DATABASE_HOST + DATABASE_NAME (or the factory's SQL_HOST + SQL_DATABASE) for Entra auth");
+  }
   // Azure: sign in as the workload identity (managed identity) with an Entra token — no passwords.
   return {
     server,
