@@ -11,7 +11,7 @@ T-SQL on Azure SQL Database (the factory's default), and every external service 
 | Prototype | Azure | What changes in the code |
 |---|---|---|
 | Supabase Auth (email magic link) | **Microsoft Entra ID** (OIDC, M365 single sign-on) | New `AuthProvider` + `/auth/login` and `/auth/callback` routes; `profiles.external_id` column; remove `lib/providers/supabase` (runbook §7) |
-| Supabase Postgres (prototype, replaced) | **Azure SQL Database** — own database on the shared server, schema `annual_clock` | **done**: T-SQL migrations in `database/migrations`, `mssql` + Entra workload identity in `lib/db` (runbook §3). |
+| Supabase Postgres (prototype, replaced) | **Azure SQL Database** — shared database `esl-shared`, schema `annual_clock` | **done**: T-SQL migrations in `database/migrations`, `mssql` + Entra workload identity in `lib/db` (runbook §3). |
 | RLS via `withUser()` | unchanged | none |
 | Vercel Cron → `/api/cron/notifications` | **Container Apps Job** (hourly `curl` with `CRON_SECRET`), or Azure Functions timer | none (or ~20 lines for a Function, below) |
 | Resend (`EmailProvider`) | **Azure Communication Services Email** via SMTP | none — `EMAIL_PROVIDER=smtp` + `SMTP_*` (already implemented) |
@@ -54,7 +54,7 @@ Needs the same env vars as the app (`DATABASE_URL`, `APP_TOKEN_SECRET`, `APP_BAS
 
 ## Checklist
 
-- [ ] App database on the shared Azure SQL server + contained users, then `npm run db:migrate` (runbook §3)
+- [ ] App schema in the shared Azure SQL database + contained user with `ALTER ANY SECURITY POLICY`, then `npm run db:migrate` (runbook §3)
 - [ ] ACS Email with verified ESL subdomain; `EMAIL_PROVIDER=smtp` (runbook §6)
 - [ ] Entra `AuthProvider`, `profiles.external_id`, Supabase removed (runbook §7)
 - [ ] Container App with Key Vault secrets (runbook §4–5)

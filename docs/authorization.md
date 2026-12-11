@@ -98,19 +98,25 @@ Application code may call these directly for UI checks, e.g.
 
 ## Database permissions
 
-The app runs in **its own database** on the shared Azure SQL server, not in a schema of the shared
-database: `ALTER ANY SECURITY POLICY` is database-wide, so in a shared database it would let this app turn
-off other apps' row-level security (`docs/azure-runbook.md` §3).
+The app runs in a schema of the software factory's **shared database** `esl-shared`
+(`docs/azure-runbook.md` §3).
 
 | Identity | Needs | Must NOT have |
 |---|---|---|
 | App runtime (Container App workload identity) | `SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::annual_clock` | `db_owner`, `ALTER ANY SECURITY POLICY`, `ALTER` on the schema (it could disable the policy) |
-| Migrations (CI / operator identity) | create tables, functions, triggers in the schema and `ALTER ANY SECURITY POLICY` (in this database only) | runtime traffic |
+| Migrations (CI / operator identity) | create tables, functions, triggers in the schema and `ALTER ANY SECURITY POLICY` | runtime traffic |
 
-The split above is the target. If the platform gives one workload identity both roles (database owner,
-running its own migrations), the policy still binds every query the app makes, but a SQL injection could
-then switch it off. App code never issues DDL and every query is parameterised (`lib/db`), so this is an
-accepted interim risk. Move migrations to a separate identity when the platform offers one.
+**Accepted risks (ESL, 2026-12-11).** The platform currently gives one workload identity both roles: it owns
+the schema and runs the migrations.
+- `ALTER ANY SECURITY POLICY` is database-wide, so this identity could also switch off row-level security of
+  *other* apps in `esl-shared` (`ALTER SECURITY POLICY … WITH (STATE = OFF)`). The platform grants the
+  permission only to apps that declare row-level security.
+- The app could switch off its own policy. App code never issues DDL and every query is parameterised
+  (`lib/db`), so this would take a SQL injection bug.
+
+ESL accepts both: no app in the shared database holds data whose exposure would raise the company's overall
+risk. Revisit this if a sensitive app joins the shared database. The fix is a separate migration identity
+(the table above), or a database of its own for that app.
 
 ## Mapping to Microsoft Entra ID
 

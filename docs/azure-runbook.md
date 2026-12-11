@@ -31,7 +31,7 @@ Read [`AGENTS.md`](../AGENTS.md) first for the codebase rules.
 ```
 Users (M365 / Entra ID) ──HTTPS──► Azure Container Apps: ca-annualclock (Next.js standalone, Dockerfile)
                                       │  managed identity → Key Vault secrets
-                                      ├──► Azure SQL Database — own database (shared server), schema annual_clock (Entra token, no password)
+                                      ├──► Azure SQL Database — shared database, schema annual_clock (Entra token, no password)
                                       ├──► Azure Communication Services Email (SMTP)  → reminder/digest/invite emails
                                       ├──► Microsoft Graph (later: calendar events)
                                       └──► Teams Workflows webhooks (per clock, configured in the app)
@@ -53,37 +53,41 @@ NAME=annualclock$ENV            # lowercase, used for globally unique names
 ACR=acr$NAME
 KV=kv-$NAME
 SQLSRV=sql-annualclock-$ENV      # in the factory: the pool's shared logical server
-SQLDB=sqldb-annualclock-$ENV     # in the factory: the app's own database on that server (§3)
+SQLDB=sqldb-shared-$ENV          # in the factory: the shared database esl-shared (§3)
 CAE=cae-$NAME
 APP=ca-$NAME
 APP_URL=https://annualclock.eslshipping.com   # or the default *.azurecontainerapps.io URL first
 az group create -n $RG -l $LOC
 ```
 
-## 3. Azure SQL Database (own database on the shared server)
+## 3. Azure SQL Database (schema in the shared database)
 
-**Why its own database, not a schema in the shared one.** The access rules are a SQL Server security
-policy (`0002_security.sql`), and creating one needs `ALTER ANY SECURITY POLICY`. That permission is
-database-wide: in a database shared by several apps, it would let this app switch off *another* app's
-row-level security (`ALTER SECURITY POLICY … WITH (STATE = OFF)` asks for nothing more). So ESL's software
-factory gives apps that use row-level security **their own database on the pool's shared Azure SQL server**
-(decided 2026-12-11), where the permission reaches only their own data. Apps without row-level security get
-a schema in the shared database `esl-shared` instead. That setup cannot run this app: migration
-`0002_security.sql` fails at `CREATE SECURITY POLICY`, and the runner rolls the file back.
+The app lives in a **schema `annual_clock` in the environment's shared database `esl-shared`** on the
+software factory's shared Azure SQL server. ESL decided (2026-12-11) that no current app needs a database
+of its own.
+
+**The one extra permission.** The access rules are a SQL Server security policy (`0002_security.sql`), and
+creating one needs `ALTER ANY SECURITY POLICY`. That permission is database-wide: in the shared database
+an app holding it could also switch off *another* app's row-level security
+(`ALTER SECURITY POLICY … WITH (STATE = OFF)` asks for nothing more). ESL **accepts this risk**
+(2026-12-11): the platform grants it only to apps whose catalog entry says they use row-level security,
+and it does not raise the company's overall risk. Without it, migration `0002_security.sql` fails at
+`CREATE SECURITY POLICY` and the runner rolls the file back.
 
 The app needs, per environment:
-- **its own database** on the shared logical server (tiny: put it in the server's elastic pool if there is one),
-- a **schema** `annual_clock` in it (all objects live there; the migration runner creates it if missing),
-- a **contained database user for the app's workload identity** that can create tables, views, functions,
-  procedures and triggers in the schema and holds `ALTER ANY SECURITY POLICY` in *this* database
-  (database owner is the simple way),
-- ideally a separate **migration identity** for that DDL, leaving the runtime identity with only
+- a **schema** `annual_clock` in the shared database, owned by the app's workload identity (vending creates
+  it; the migration runner also creates it if missing),
+- a **contained database user for the app's workload identity** with `CREATE TABLE, CREATE VIEW,
+  CREATE FUNCTION, CREATE PROCEDURE, CREATE TYPE` (vending grants these to every app) **and
+  `ALTER ANY SECURITY POLICY`** (row-level security apps only),
+- ideally later a separate **migration identity** for that DDL, leaving the runtime identity with only
   `SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::annual_clock` (see `docs/authorization.md`,
   "Database permissions").
 
 **With the factory** (catalog `cloud/subscription-catalog`, vending, `@esl/pulumi-components`), these come from
-the app's catalog entry; check the catalog schema for the current field for the own-database tier (the
-shared-schema tier is `sql_database: { mode: shared }` with `data.sql.placement` in `application.yaml`).
+the app's catalog entry: `sql_database: { mode: shared }` plus the platform's row-level security opt-in (check
+the catalog schema for its current name), with `data.sql.placement: { dev: shared, prd: shared }` in
+`application.yaml`.
 The application skeleton passes the location to the container as **`SQL_HOST`, `SQL_DATABASE`, `SQL_SCHEMA`**;
 the app reads those as well as its own `DATABASE_HOST`, `DATABASE_NAME`, `DATABASE_SCHEMA` (its own names
 win when both are set; `lib/db/settings.ts`), so no mapping is needed. Run `npm run db:migrate` as a pipeline
